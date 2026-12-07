@@ -36,13 +36,20 @@ Behind the model you can have the page colour, a solid colour, a transparent bac
 
 ## Saving a video
 
-The **Save as video** panel renders the animation at a fixed 30 frames per second and downloads it.
+The **Save as video** panel builds the video frame by frame at 30 frames per second, then downloads it.
 
 - **Clip:** explode then reassemble, explode only, or assemble only.
-- **Size:** 1280 × 720, 1920 × 1080, square, portrait, or the stage's own size.
-- **Format:** WebM, MP4 (in browsers that can record it), or PNG frames in a zip.
+- **Size:** 1920 × 1080, 1280 × 720, square, portrait, or the stage's own size.
+- **Quality:** Good, High or Best. High and Best render at twice the size and shrink it down for smooth edges, and use a high bitrate.
+- **Format:** MP4 (H.264, plays everywhere, including PowerPoint and phones), WebM, or PNG frames in a zip.
 
-For a transparent video, choose a Transparent background and PNG frames. Every frame keeps its transparency, and editors that take image sequences (Premiere, After Effects, DaVinci Resolve) import them as one clip. WebM keeps transparency in Chrome and Edge, but many editors ignore it. MP4 can't be transparent.
+Because every frame is encoded with an exact timestamp rather than recorded live, the video is smooth even on a slow computer, and it keeps going if you switch to another tab or window. The screen is kept awake while it works.
+
+It uses the browser's built-in video encoder (WebCodecs: current Chrome, Edge, Safari and Firefox). Older browsers fall back to live recording, which needs the tab kept open and in front.
+
+### Transparent video
+
+Choose a Transparent background and PNG frames. Every frame keeps its transparency, and editors that take image sequences (Premiere, After Effects, DaVinci Resolve) import them as one clip. WebM can carry transparency only where the browser's encoder supports it, and the page tells you when it couldn't. MP4 can't be transparent.
 
 ## Example
 
@@ -50,4 +57,4 @@ For a transparent video, choose a Transparent background and PNG frames. Every f
 
 ## How it works
 
-A single `index.html` with [three.js](https://threejs.org/) r128 and [JSZip](https://stuk.github.io/jszip/) from cdnjs. It reads the OBJ's objects and MTL colours, groups parts into layers by the height of their base, and works out each part's direction from the model's centre.
+A single `index.html` using [three.js](https://threejs.org/) r128, [JSZip](https://stuk.github.io/jszip/), and [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) / [webm-muxer](https://github.com/Vanilagy/webm-muxer) from CDNs. It reads the OBJ's objects and MTL colours, groups parts into layers by the height of their base, and works out each part's direction from the model's centre.
