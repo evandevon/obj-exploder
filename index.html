@@ -27,37 +27,53 @@ header p{margin:0;color:var(--soft);max-width:68ch}
 </style>
 <header>
   <h1>Exploded view, automatically</h1>
-  <p id="info">Each Tinkercad shape is pulled out of the assembly along its own direction. Drag to orbit, scroll or pinch to zoom.</p>
+  <p id="info">Each Tinkercad shape is pulled out of the assembly along its own direction. Drag to orbit, scroll or pinch to zoom, then save it as a video.</p>
 </header>
 
 <style>
 main{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 32px}
 .stage{position:relative;height:clamp(340px,58vh,640px);background:var(--stage);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.stage.clear{background:repeating-conic-gradient(light-dark(#d5dde2,#253038) 0 25%,light-dark(#eef2f4,#1a2329) 0 50%) 0 0/24px 24px}
 .stage canvas{display:block;width:100%;height:100%;touch-action:none}
 .drop{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--acc) 25%,transparent);font-weight:800;font-size:22px;border:3px dashed var(--acc);border-radius:14px}
 .stage.over .drop{display:grid}
-.badge{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--soft)}
+.badge{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--soft);background:color-mix(in srgb,var(--bg) 75%,transparent);padding:2px 8px;border-radius:6px}
+.rec{position:absolute;top:12px;right:12px;display:none;align-items:center;gap:8px;background:#c62828;color:#fff;font-weight:600;font-size:14px;padding:6px 12px;border-radius:20px}
+.rec::before{content:"";width:10px;height:10px;border-radius:50%;background:#fff}
+.stage.recording .rec{display:flex}
 .ctl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:14px}
+.panel{margin-top:16px;padding:14px 16px 16px;border:1px solid var(--line);border-radius:14px}
+.panel h2{font-size:17px;margin:0;width:100%}
+.panel .ctl{margin-top:8px}
 button,select{font:600 16px Archivo,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--stage);color:var(--ink);cursor:pointer}
 button.go{background:var(--acc);border-color:var(--acc);color:#1b1206}
+button:disabled,select:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 label{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--soft)}
-input[type=range]{width:min(260px,60vw);accent-color:var(--acc);height:44px}
+input[type=range]{width:min(220px,55vw);accent-color:var(--acc);height:44px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--stage);padding:4px;cursor:pointer}
+output{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600;min-width:3.2em}
 .file{position:relative;overflow:hidden}
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.status{font-size:15px;color:var(--soft);min-height:1.5em;margin:8px 0 0}
 .notes{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;color:var(--soft);font-size:15px}
 .notes h2{font-size:17px;color:var(--ink);margin:0 0 4px}
 .notes p{margin:0}
+[hidden]{display:none!important}
 </style>
 <main>
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
     <div class="drop">Drop a Tinkercad OBJ zip</div>
     <div class="badge" id="badge"></div>
+    <div class="rec" id="recbadge">Recording</div>
   </div>
+
   <div class="ctl">
     <button class="go" id="play">Play animation</button>
     <label>Spread <input type="range" id="amt" min="0" max="100" value="0"></label>
+    <label>Distance <input type="range" id="dist" min="0.5" max="10" step="0.1" value="1"><output id="distOut">×1.0</output></label>
     <label>Style
       <select id="mode">
         <option value="mixed">Layers + outward</option>
@@ -77,13 +93,57 @@ input[type=range]{width:min(260px,60vw);accent-color:var(--acc);height:44px}
         <option value="all">All at once</option>
       </select>
     </label>
-    <label><input type="checkbox" id="spin" style="width:22px;height:22px;accent-color:var(--acc)"> Slow spin</label>
+    <label><input type="checkbox" id="fade"> Fade parts out</label>
+    <label><input type="checkbox" id="spin"> Slow spin</label>
     <span class="file"><button type="button" tabindex="-1">Load another model…</button><input type="file" id="pick" accept=".zip,.obj,.mtl" multiple aria-label="Load a Tinkercad OBJ zip, or an OBJ and MTL"></span>
   </div>
+
+  <div class="panel">
+    <h2>Background</h2>
+    <div class="ctl">
+      <label>Behind the model
+        <select id="bgMode">
+          <option value="page">Match page</option>
+          <option value="colour">Solid colour</option>
+          <option value="clear">Transparent</option>
+          <option value="image">Image</option>
+        </select>
+      </label>
+      <input type="color" id="bgColour" value="#1f6f8b" aria-label="Background colour" hidden>
+      <span class="file" id="bgPickWrap" hidden><button type="button" tabindex="-1">Choose image…</button><input type="file" id="bgPick" accept="image/*" aria-label="Choose a background image"></span>
+      <label><input type="checkbox" id="gridOn" checked> Floor grid</label>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Save as video</h2>
+    <div class="ctl">
+      <label>Clip
+        <select id="clip">
+          <option value="both">Explode, then reassemble</option>
+          <option value="out">Explode only</option>
+          <option value="in">Assemble only</option>
+        </select>
+      </label>
+      <label>Size
+        <select id="res">
+          <option value="1280x720">1280 × 720</option>
+          <option value="1920x1080">1920 × 1080</option>
+          <option value="1080x1080">1080 × 1080 square</option>
+          <option value="1080x1920">1080 × 1920 portrait</option>
+          <option value="stage">Same as stage</option>
+        </select>
+      </label>
+      <label>Format <select id="fmt"></select></label>
+      <button class="go" id="record">Save video</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+  </div>
+
   <div class="notes">
     <div><h2>Why the OBJ, not the STL or GLB</h2><p>Tinkercad's OBJ export keeps every shape as its own object with its colour. The GLB arrives as one merged mesh, and the STL loses colours and shape grouping.</p></div>
     <div><h2>Use it for any design</h2><p>In Tinkercad choose Export → .OBJ, then drop the downloaded zip on the stage (or the .obj with its .mtl). Grouped shapes come out as one part, so ungroup what should fly apart.</p></div>
-    <div><h2>Recording it</h2><p>Press Play and capture the stage with a screen recorder (Win+Alt+R, or Shift+Cmd+5 on a Mac) to get a video for slides.</p></div>
+    <div><h2>Transparent videos</h2><p>Choose Transparent behind the model and save PNG frames. Every frame keeps its transparency, and editors that take image sequences, such as Premiere, After Effects or DaVinci Resolve, can import them as one clip. MP4 can't be transparent.</p></div>
   </div>
 </main>
 
@@ -1280,12 +1340,14 @@ illum 0.0
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 {
-const cv=document.getElementById('cv'),stage=document.getElementById('stage');
-const amt=document.getElementById('amt'),mode=document.getElementById('mode'),spin=document.getElementById('spin');
-const badge=document.getElementById('badge'),playBtn=document.getElementById('play');
+const $=id=>document.getElementById(id);
+const cv=$('cv'),stage=$('stage'),amt=$('amt'),mode=$('mode'),order=$('order'),spin=$('spin'),fade=$('fade');
+const dist=$('dist'),distOut=$('distOut'),badge=$('badge'),playBtn=$('play'),status=$('status');
+const bgMode=$('bgMode'),bgColour=$('bgColour'),bgPickWrap=$('bgPickWrap'),gridOn=$('gridOn');
+const clip=$('clip'),res=$('res'),fmt=$('fmt'),recBtn=$('record');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(35,1,1,20000);
@@ -1296,15 +1358,37 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x667788,0.75));
 const sun=new THREE.DirectionalLight(0xffffff,0.75);sun.position.set(1,-1.4,2);scene.add(sun);
 const fill=new THREE.DirectionalLight(0xffffff,0.25);fill.position.set(-1,1,0.5);scene.add(fill);
 const root=new THREE.Group();scene.add(root);
-let grid=null,parts=[],size=100,anim=null;
+let grid=null,parts=[],size=100,anim=null,recording=false,bgImg=null,bgTex=null;
 
-function setBg(){const c=getComputedStyle(stage).backgroundColor;scene.background=new THREE.Color(c)}
+/* ---------- background ---------- */
+function bgFor(W,H){ // set scene.background for a render of W×H pixels
+  const m=bgMode.value;
+  stage.classList.toggle('clear',m==='clear');
+  if(m==='clear'){scene.background=null;renderer.setClearColor(0x000000,0);return}
+  if(m==='colour'){scene.background=new THREE.Color(bgColour.value);return}
+  if(m==='image'&&bgImg){ // crop the picture to fill the frame, like CSS cover
+    const c=document.createElement('canvas'),s=Math.min(1,2048/Math.max(W,H));
+    c.width=Math.round(W*s);c.height=Math.round(H*s);
+    const k=Math.max(c.width/bgImg.width,c.height/bgImg.height),w=bgImg.width*k,h=bgImg.height*k;
+    c.getContext('2d').drawImage(bgImg,(c.width-w)/2,(c.height-h)/2,w,h);
+    if(bgTex)bgTex.dispose();bgTex=new THREE.CanvasTexture(c);scene.background=bgTex;return}
+  scene.background=new THREE.Color(getComputedStyle(stage).backgroundColor);
+}
+function refreshBg(){bgColour.hidden=bgMode.value!=='colour';bgPickWrap.hidden=bgMode.value!=='image';
+  bgFor(stage.clientWidth,stage.clientHeight);
+  if(bgMode.value==='image'&&!bgImg)status.textContent='Choose an image to put behind the model.';}
+bgMode.addEventListener('change',refreshBg);
+bgColour.addEventListener('input',refreshBg);
+$('bgPick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{bgImg=img;status.textContent='';refreshBg()};
+  img.onerror=()=>{status.textContent='That image could not be opened.'};img.src=URL.createObjectURL(f)});
+gridOn.addEventListener('change',()=>{if(grid)grid.visible=gridOn.checked});
 
+/* ---------- model ---------- */
 function parseMTL(txt){const m={};let cur=null;
   for(const l of txt.split(/\r?\n/)){const p=l.trim().split(/\s+/);
     if(p[0]==='newmtl')cur=p[1];else if(p[0]==='Kd'&&cur)m[cur]=new THREE.Color(+p[1],+p[2],+p[3]);}
   return m}
-
 function parseOBJ(txt,mtl){
   const V=[],objs=[];let cur=null;
   const start=n=>{cur={name:n,mat:null,tris:[]};objs.push(cur)};
@@ -1321,18 +1405,16 @@ function parseOBJ(txt,mtl){
     o.tris.forEach((vi,j)=>{const v=V[vi];pos[j*3]=v[0];pos[j*3+1]=v[1];pos[j*3+2]=v[2]});
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
     g.computeVertexNormals();g.computeBoundingBox();
-    const col=(mtl[o.mat]||new THREE.Color(0.75,0.78,0.8));
-    return {name:o.name,geo:g,col}});
+    return {name:o.name,geo:g,col:(mtl[o.mat]||new THREE.Color(0.75,0.78,0.8))}});
 }
 
 function build(objTxt,mtlTxt){
   while(root.children.length)root.remove(root.children[0]);
-  const mtl=parseMTL(mtlTxt||'');const list=parseOBJ(objTxt,mtl);
+  const list=parseOBJ(objTxt,parseMTL(mtlTxt||''));
   if(!list.length){badge.textContent='No shapes found in that file';return}
   const all=new THREE.Box3();list.forEach(p=>all.union(p.geo.boundingBox));
   const C=all.getCenter(new THREE.Vector3()),S=all.getSize(new THREE.Vector3());
   size=Math.max(S.x,S.y,S.z);
-  // layers: group parts by the height of their base
   const tol=size*0.004,bases=list.map(p=>p.geo.boundingBox.min.z).sort((a,b)=>a-b),levels=[];
   bases.forEach(b=>{if(!levels.length||b-levels[levels.length-1]>tol)levels.push(b)});
   const longX=S.x>=S.y;
@@ -1342,13 +1424,12 @@ function build(objTxt,mtlTxt){
     p.geo.translate(-c.x,-c.y,-c.z); // pivot each part on its own centre so it can turn
     const mat=new THREE.MeshStandardMaterial({color:p.col,roughness:0.55,metalness:0.05,flatShading:true});
     const mesh=new THREE.Mesh(p.geo,mat);
-    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(p.geo,25),new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:0.28}));
-    mesh.add(edges);root.add(mesh);
-    const radial=c.clone().sub(C);
-    const flat=new THREE.Vector3(radial.x,radial.y,0);
+    const emat=new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:0.28});
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(p.geo,25),emat));root.add(mesh);
+    const radial=c.clone().sub(C),flat=new THREE.Vector3(radial.x,radial.y,0);
     const r=k=>{const x=Math.sin((i+1)*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)};
-    const spinAxis=new THREE.Vector3(r(1)-.5,r(2)-.5,r(3)-.5).normalize();
-    return {mesh,c,layer,radial,flat,spinAxis,spinAmt:(0.6+r(4))*Math.PI,
+    return {mesh,mat,emat,c,layer,radial,flat,
+      spinAxis:new THREE.Vector3(r(1)-.5,r(2)-.5,r(3)-.5).normalize(),spinAmt:(0.6+r(4))*Math.PI,
       along:longX?new THREE.Vector3(radial.x,0,0):new THREE.Vector3(0,radial.y,0),
       across:longX?new THREE.Vector3(0,radial.y,0):new THREE.Vector3(radial.x,0,0)}});
   const n=levels.length;
@@ -1357,14 +1438,16 @@ function build(objTxt,mtlTxt){
   parts.forEach(p=>{p.order=n>1?p.layer/(n-1):0});
   if(grid)scene.remove(grid);
   grid=new THREE.GridHelper(size*3,30,0x8899a4,0x8899a4);grid.rotation.x=Math.PI/2;
-  grid.position.set(C.x,C.y,all.min.z-0.5);grid.material.transparent=true;grid.material.opacity=0.25;scene.add(grid);
+  grid.position.set(C.x,C.y,all.min.z-0.5);grid.material.transparent=true;grid.material.opacity=0.25;
+  grid.visible=gridOn.checked;scene.add(grid);
   controls.target.set(C.x,C.y,C.z+size*0.1);
   camera.position.set(C.x+size*0.85,C.y-size*1.45,C.z+size*0.85);
-  camera.near=size/100;camera.far=size*50;camera.updateProjectionMatrix();
+  camera.near=size/100;camera.far=size*200;camera.updateProjectionMatrix();
   badge.textContent=parts.length+' parts · '+n+' height layers';
   apply(+amt.value/100);
 }
 
+/* ---------- motion ---------- */
 const Z=new THREE.Vector3(0,0,1),NOROT=new THREE.Quaternion();
 // each style returns [position offset, rotation] for a part at progress t (0 = assembled, 1 = fully apart)
 const STYLES={
@@ -1379,9 +1462,13 @@ const STYLES={
     new THREE.Quaternion().setFromAxisAngle(p.spinAxis,p.spinAmt*t)],
   sky:(p,t)=>[new THREE.Vector3(0,0,size*1.1*t)],
 };
-const order=document.getElementById('order');
-function place(p,t){const [o,q]=STYLES[mode.value](p,t,size*0.16);
-  p.mesh.position.copy(p.c).add(o);p.mesh.quaternion.copy(q||NOROT)}
+function place(p,t){
+  const [o,q]=STYLES[mode.value](p,t,size*0.16);
+  p.mesh.position.copy(p.c).add(o.multiplyScalar(+dist.value));
+  p.mesh.quaternion.copy(q||NOROT);
+  const a=fade.checked?1-t:1; // fade as the part travels; hidden once it has fully left
+  p.mat.transparent=a<1;p.mat.opacity=a;p.emat.opacity=0.28*a;p.mesh.visible=a>0.01;
+}
 // stagger: which parts move first, and how much their timings overlap
 function apply(t){
   const o=order.value,span=o==='layer'?0.4:o==='seq'?0.8:0;
@@ -1389,29 +1476,107 @@ function apply(t){
     const k=Math.min(1,Math.max(0,(t-key*span)/(1-span)));
     place(p,k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2)});
 }
-const applyStaggered=apply;
-
-amt.addEventListener('input',()=>{anim=null;apply(+amt.value/100)});
-mode.addEventListener('change',()=>apply(+amt.value/100));
-order.addEventListener('change',()=>apply(+amt.value/100));
+const now=()=>apply(+amt.value/100);
+amt.addEventListener('input',()=>{anim=null;now()});
+dist.addEventListener('input',()=>{distOut.textContent='×'+(+dist.value).toFixed(1);now()});
+for(const el of [mode,order,fade])el.addEventListener('change',now);
+const explodeDur=()=>order.value==='seq'?4:2.4;
 playBtn.addEventListener('click',()=>{
   const out=+amt.value<50;
   if(reduce){amt.value=out?100:0;apply(out?1:0);return}
-  anim={t0:performance.now(),dur:order.value==='seq'?4000:2400,out};playBtn.textContent=out?'Exploding…':'Assembling…';
+  anim={t0:performance.now(),dur:explodeDur()*1000,out};playBtn.textContent=out?'Exploding…':'Assembling…';
 });
 
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function resize(){if(recording)return;const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();bgFor(w,h)}
 const ro=new ResizeObserver(resize);ro.observe(stage);
+const orbit=a=>{const tg=controls.target,p=camera.position,x=p.x-tg.x,y=p.y-tg.y;
+  p.x=tg.x+x*Math.cos(a)-y*Math.sin(a);p.y=tg.y+x*Math.sin(a)+y*Math.cos(a);camera.lookAt(tg)};
 
-function loop(now){
-  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const v=anim.out?t:1-t;
-    applyStaggered(v);amt.value=Math.round(v*100);
-    if(t>=1){anim=null;playBtn.textContent=+amt.value>50?'Reassemble':'Play animation'}}
-  if(spin.checked&&!reduce){root.parent; const a=0.003,tg=controls.target,p=camera.position;
-    const x=p.x-tg.x,y=p.y-tg.y;p.x=tg.x+x*Math.cos(a)-y*Math.sin(a);p.y=tg.y+x*Math.sin(a)+y*Math.cos(a)}
-  controls.update();renderer.render(scene,camera);requestAnimationFrame(loop);
+function loop(t){
+  if(!recording){
+    if(anim){let k=Math.min(1,(t-anim.t0)/anim.dur);const v=anim.out?k:1-k;
+      apply(v);amt.value=Math.round(v*100);
+      if(k>=1){anim=null;playBtn.textContent=+amt.value>50?'Reassemble':'Play animation'}}
+    if(spin.checked&&!reduce)orbit(0.003);
+    controls.update();renderer.render(scene,camera);
+  }
+  requestAnimationFrame(loop);
 }
 
+/* ---------- saving video ---------- */
+const FORMATS=[
+  {id:'webm',label:'WebM video',mime:['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'],ext:'webm'},
+  {id:'mp4',label:'MP4 video',mime:['video/mp4;codecs=avc1','video/mp4'],ext:'mp4'},
+  {id:'png',label:'PNG frames (.zip), keeps transparency',ext:'zip'}];
+const canRec=typeof MediaRecorder!=='undefined'&&!!cv.captureStream;
+FORMATS.forEach(f=>{if(f.mime){if(!canRec)return;f.use=f.mime.find(m=>MediaRecorder.isTypeSupported(m));if(!f.use)return}
+  fmt.add(new Option(f.label,f.id))});
+const fmtNote=()=>{if(recording)return;
+  status.textContent=bgMode.value==='clear'&&fmt.value==='mp4'?'MP4 has no transparency: the background will come out black. Use PNG frames for a see-through video.':
+    bgMode.value==='clear'&&fmt.value==='webm'?'WebM keeps transparency in Chrome and Edge, but many editors ignore it. PNG frames always work.':''};
+fmt.addEventListener('change',fmtNote);bgMode.addEventListener('change',fmtNote);
+
+const FPS=30;
+function timeline(){ // returns [seconds, progress-at-time function]
+  const D=explodeDur(),h1=0.6,h2=1.0;
+  if(clip.value==='out')return [h1+D+h2,s=>Math.min(1,Math.max(0,(s-h1)/D))];
+  if(clip.value==='in')return [h1+D+h2,s=>1-Math.min(1,Math.max(0,(s-h1)/D))];
+  return [h1+D+h2+D+h1,s=>s<h1+D+h2?Math.min(1,Math.max(0,(s-h1)/D)):1-Math.min(1,Math.max(0,(s-h1-D-h2)/D))];
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const toBlob=()=>new Promise(r=>cv.toBlob(r,'image/png'));
+
+async function saveFile(name,blob){
+  let dl=null;
+  if(window.claude&&window.claude.use){try{dl=await window.claude.use('downloads')}catch(e){dl=null}}
+  if(dl){try{await dl.save({filename:name,data:blob});return 'Saved '+name+'.'}
+    catch(e){return e&&e.code==='declined'?'Save cancelled.':'This viewer could not save the file. Open the GitHub site to save it.'}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  return 'Saved '+name+' to your downloads.';
+}
+
+recBtn.addEventListener('click',async()=>{
+  if(recording||!parts.length)return;
+  if(bgMode.value==='image'&&!bgImg){status.textContent='Choose a background image first, or pick another background.';return}
+  const f=FORMATS.find(x=>x.id===fmt.value);
+  let [W,H]=res.value==='stage'?[stage.clientWidth,stage.clientHeight]:res.value.split('x').map(Number);
+  W-=W%2;H-=H%2; // video encoders want even sizes
+  recording=true;anim=null;stage.classList.add('recording');
+  document.querySelectorAll('button,select,input').forEach(el=>{el.dataset.was=el.disabled;el.disabled=true});
+  renderer.setPixelRatio(1);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();bgFor(W,H);
+  const cam0=camera.position.clone(),[secs,at]=timeline(),frames=Math.round(secs*FPS);
+  const frameAt=i=>{apply(at(i/FPS));if(spin.checked)orbit(0.006);renderer.render(scene,camera)};
+  let msg;
+  try{
+    if(f.id==='png'){
+      const zip=new JSZip(),dir=zip.folder('frames');
+      for(let i=0;i<frames;i++){frameAt(i);dir.file('frame_'+String(i).padStart(4,'0')+'.png',await toBlob());
+        if(i%5===0){status.textContent='Rendering frame '+(i+1)+' of '+frames+'…';await sleep(0)}}
+      status.textContent='Packing the zip…';
+      const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
+      msg=await saveFile('exploded-view-frames.zip',blob);
+    }else{
+      const stream=cv.captureStream(0),track=stream.getVideoTracks()[0],chunks=[];
+      const rec=new MediaRecorder(stream,{mimeType:f.use,videoBitsPerSecond:W*H*FPS*0.15});
+      rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+      const done=new Promise(r=>rec.onstop=r);
+      rec.start(250);
+      const t0=performance.now();
+      for(let i=0;i<frames;i++){frameAt(i);track.requestFrame?track.requestFrame():stream.requestFrame();
+        status.textContent='Recording '+Math.round(i/frames*100)+'%…';
+        const wait=t0+(i+1)*1000/FPS-performance.now();await sleep(Math.max(0,wait))}
+      rec.stop();await done;
+      msg=await saveFile('exploded-view.'+f.ext,new Blob(chunks,{type:f.use.split(';')[0]}));
+    }
+  }catch(e){msg='Saving failed: '+(e&&e.message||e)}
+  camera.position.copy(cam0);recording=false;stage.classList.remove('recording');
+  document.querySelectorAll('button,select,input').forEach(el=>{el.disabled=el.dataset.was==='true'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));resize();now();
+  status.textContent=msg;
+});
+
+/* ---------- loading models ---------- */
 async function loadFiles(files){
   let objT=null,mtlT='';
   try{
@@ -1426,15 +1591,16 @@ async function loadFiles(files){
     amt.value=0;playBtn.textContent='Play animation';build(objT,mtlT);
   }catch(e){badge.textContent='Could not read that file'}
 }
-document.getElementById('pick').addEventListener('change',e=>loadFiles([...e.target.files]));
+$('pick').addEventListener('change',e=>loadFiles([...e.target.files]));
 stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('over')});
 stage.addEventListener('dragleave',()=>stage.classList.remove('over'));
 stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');loadFiles([...e.dataTransfer.files])});
-new MutationObserver(setBg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',setBg);
+const themeBg=()=>{if(bgMode.value==='page')bgFor(stage.clientWidth,stage.clientHeight)};
+new MutationObserver(themeBg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeBg);
 
-setBg();resize();
-build(document.getElementById('objdata').textContent,document.getElementById('mtldata').textContent);
+resize();
+build($('objdata').textContent,$('mtldata').textContent);
 requestAnimationFrame(loop);
 }
 </script>

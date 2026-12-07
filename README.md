@@ -9,6 +9,7 @@ Turn a Tinkercad design into an animated exploded view in the browser. Nothing t
 1. In Tinkercad, select your design and choose **Export → .OBJ**. You get a zip.
 2. Open the site and drop the zip onto the 3D stage (or use **Load another model…**). You can also drop the `.obj` and `.mtl` files together.
 3. Press **Play animation**, or drag the **Spread** slider to scrub through it.
+4. Turn up **Distance** to send the parts right out of the scene, and tick **Fade parts out** if they should vanish as they go.
 
 Each Tinkercad shape becomes a separate part. Shapes you grouped in Tinkercad stay together as one part, so ungroup anything that should come apart before exporting.
 
@@ -29,9 +30,19 @@ Use OBJ rather than STL or GLB. Tinkercad's OBJ export keeps each shape as its o
 
 **Order** sets the timing: top layer first, one part at a time, or all at once.
 
-## Making a video
+## Background
 
-The page can't save video itself. Press **Play animation** and capture the stage with a screen recorder: Win+Alt+R (Xbox Game Bar) on Windows, or Shift+Cmd+5 on a Mac.
+Behind the model you can have the page colour, a solid colour, a transparent background, or your own image (cropped to fill the frame). The floor grid can be switched off.
+
+## Saving a video
+
+The **Save as video** panel renders the animation at a fixed 30 frames per second and downloads it.
+
+- **Clip:** explode then reassemble, explode only, or assemble only.
+- **Size:** 1280 × 720, 1920 × 1080, square, portrait, or the stage's own size.
+- **Format:** WebM, MP4 (in browsers that can record it), or PNG frames in a zip.
+
+For a transparent video, choose a Transparent background and PNG frames. Every frame keeps its transparency, and editors that take image sequences (Premiere, After Effects, DaVinci Resolve) import them as one clip. WebM keeps transparency in Chrome and Edge, but many editors ignore it. MP4 can't be transparent.
 
 ## Example
 
